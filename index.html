@@ -1,0 +1,2220 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>스모크 보트 (Smoke Vote)</title>
+
+  <!-- Pretendard Webfont -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Pretendard"', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            bg: '#F7F8FA',
+            surface: '#F2F4F6',
+            ink: '#191F28',
+            muted: '#8B95A1',
+            slatebar: '#334155',
+            accent: {
+              DEFAULT: '#10B981',
+              hover: '#059669',
+              soft: '#ECFDF5',
+            },
+          },
+          boxShadow: {
+            card: '0 2px 12px rgba(0, 0, 0, 0.04)',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      background-color: #F7F8FA;
+      color: #191F28;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px); }
+      40% { transform: translateX(7px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+    .animate-shake {
+      animation: shake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.84); opacity: 0; }
+      70% { transform: scale(1.05); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop-in {
+      animation: popIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen flex justify-center">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-[400px] pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- Main Mobile-First Container -->
+  <main class="w-full max-w-[440px] min-h-screen flex flex-col px-5 pt-4 pb-12 relative">
+
+    <!-- ==================== STICKY MINIMAL HEADER ==================== -->
+    <header class="sticky top-0 z-20 bg-bg/90 backdrop-blur-md py-3 -mx-5 px-5 flex items-center justify-between mb-2">
+      <div class="flex items-center gap-2">
+        <h1 class="text-[20px] font-bold tracking-tight text-ink">스모크 보트</h1>
+        <button
+          id="status-dot-btn"
+          type="button"
+          onclick="openDiagnosticModal()"
+          aria-label="데이터베이스 연결 상태"
+          class="p-1.5 -ml-1 rounded-full flex items-center justify-center focus:outline-none"
+        >
+          <span id="live-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse transition-colors duration-300"></span>
+        </button>
+      </div>
+
+      <button
+        type="button"
+        onclick="openSettingsModal()"
+        aria-label="설정"
+        class="w-9 h-9 rounded-full bg-white flex items-center justify-center text-muted hover:text-ink transition shadow-card"
+      >
+        <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+      </button>
+    </header>
+
+    <!-- ==================== 3-TAB SEGMENTED BAR ==================== -->
+    <nav class="bg-surface p-1 rounded-2xl grid grid-cols-3 gap-1 mb-5">
+      <button
+        id="tab-vote"
+        type="button"
+        onclick="switchTab('vote')"
+        class="py-2.5 rounded-xl text-[14px] font-semibold transition-all bg-white text-ink shadow-[0_1px_4px_rgba(0,0,0,0.06)]"
+      >
+        투표하기
+      </button>
+      <button
+        id="tab-live"
+        type="button"
+        onclick="switchTab('live')"
+        class="py-2.5 rounded-xl text-[14px] font-medium transition-all text-muted hover:text-ink"
+      >
+        실시간 현황
+      </button>
+      <button
+        id="tab-points"
+        type="button"
+        onclick="switchTab('points')"
+        class="py-2.5 rounded-xl text-[14px] font-medium transition-all text-muted hover:text-ink"
+      >
+        내 포인트
+      </button>
+    </nav>
+
+    <!-- ================================================================ -->
+    <!-- TAB 1: 투표하기 (MANDATORY 4-DIGIT PIN)                           -->
+    <!-- ================================================================ -->
+    <section id="view-vote" class="space-y-4 animate-fade-up">
+
+      <!-- 1. Booth Selector -->
+      <div class="bg-white rounded-3xl p-4 shadow-card">
+        <div class="flex items-center gap-1.5 mb-2.5 px-0.5">
+          <svg class="w-4 h-4 text-accent" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span class="text-[13px] font-semibold text-muted">부스 위치</span>
+        </div>
+        <div id="booth-pills" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- 2. Active Poll Card -->
+      <div class="bg-white rounded-3xl p-5 shadow-card">
+        <p id="vote-question" class="text-[14px] font-bold text-accent mb-3.5">Q. 이 둘 중 더 좋은 것은?</p>
+
+        <div class="grid grid-cols-2 gap-3">
+          <button
+            id="choice-A"
+            type="button"
+            onclick="selectChoice('A')"
+            class="min-h-[92px] p-4 rounded-2xl bg-surface text-left flex flex-col justify-between transition-all duration-150 active:scale-[0.98]"
+          >
+            <div class="flex items-center justify-between w-full">
+              <span id="choice-badge-A" class="text-[12px] font-bold text-muted">A</span>
+              <span id="choice-check-A" class="hidden w-5 h-5 rounded-full bg-accent text-white flex items-center justify-center">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+              </span>
+            </div>
+            <span id="choice-text-A" class="text-[15px] font-bold text-ink leading-snug break-keep mt-2.5">교수님 휴강 공지</span>
+          </button>
+
+          <button
+            id="choice-B"
+            type="button"
+            onclick="selectChoice('B')"
+            class="min-h-[92px] p-4 rounded-2xl bg-surface text-left flex flex-col justify-between transition-all duration-150 active:scale-[0.98]"
+          >
+            <div class="flex items-center justify-between w-full">
+              <span id="choice-badge-B" class="text-[12px] font-bold text-muted">B</span>
+              <span id="choice-check-B" class="hidden w-5 h-5 rounded-full bg-accent text-white flex items-center justify-center">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+              </span>
+            </div>
+            <span id="choice-text-B" class="text-[15px] font-bold text-ink leading-snug break-keep mt-2.5">시험 범위 축소</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 3. Ashtray Verification Photo Card -->
+      <div class="bg-white rounded-3xl p-4 shadow-card">
+        <div class="flex items-center justify-between mb-3 px-0.5">
+          <span class="text-[13px] font-semibold text-muted">재떨이 꽁초 인증</span>
+          <span id="photo-done-badge" class="hidden text-[12px] font-bold text-accent">인증 완료</span>
+        </div>
+
+        <input
+          id="photo-input"
+          type="file"
+          accept="image/*"
+          capture="environment"
+          class="hidden"
+          onchange="handlePhotoSelect(event)"
+        />
+
+        <button
+          id="photo-empty"
+          type="button"
+          onclick="document.getElementById('photo-input').click()"
+          class="w-full py-7 rounded-2xl bg-surface hover:bg-[#EAECEF] transition flex flex-col items-center justify-center gap-2"
+        >
+          <svg class="w-7 h-7 text-muted" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span class="text-[14px] font-semibold text-ink">재떨이 인증 사진 등록</span>
+        </button>
+
+        <div id="photo-preview-wrap" class="hidden relative rounded-2xl overflow-hidden bg-surface aspect-[16/10]">
+          <img id="photo-preview" src="" alt="재떨이 인증" class="w-full h-full object-cover" />
+          <button
+            type="button"
+            onclick="clearPhoto()"
+            aria-label="사진 삭제"
+            class="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-ink/70 text-white flex items-center justify-center hover:bg-ink transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="mt-2.5 flex justify-end">
+          <button
+            type="button"
+            onclick="generateSamplePhoto()"
+            class="text-[12px] font-semibold text-muted hover:text-accent transition"
+          >
+            발표용 샘플 사진 넣기
+          </button>
+        </div>
+      </div>
+
+      <!-- 4. Student ID + Mandatory 4-Digit PIN Card -->
+      <div class="bg-white rounded-3xl p-4 shadow-card space-y-3.5">
+        <div>
+          <label for="vote-student-id" class="block text-[13px] font-semibold text-muted mb-2 px-0.5">학번</label>
+          <input
+            id="vote-student-id"
+            type="text"
+            inputmode="numeric"
+            maxlength="12"
+            placeholder="20231234"
+            oninput="handleVoteStudentIdInput(this)"
+            class="w-full px-4 py-3.5 rounded-2xl bg-surface text-[16px] font-semibold text-ink placeholder-muted/60 focus:outline-none focus:ring-2 focus:ring-accent/35 transition"
+          />
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between px-0.5">
+            <label id="vote-pin-label" for="vote-pin-input" class="text-[12px] font-semibold text-muted">
+              본인 확인 PIN 4자리
+            </label>
+            <span id="vote-pin-checking" class="hidden text-[11px] font-medium text-muted">확인 중...</span>
+          </div>
+
+          <input
+            id="vote-pin-input"
+            type="password"
+            inputmode="numeric"
+            maxlength="4"
+            autocomplete="off"
+            placeholder="숫자 4자리"
+            oninput="handleVotePinInput(this)"
+            class="w-full px-4 py-3.5 rounded-2xl bg-surface text-[16px] font-semibold tracking-[0.35em] text-ink placeholder-muted/60 placeholder:tracking-normal focus:outline-none focus:ring-2 focus:ring-accent/35 transition"
+          />
+
+          <div id="vote-pin-confirm-wrap" class="hidden space-y-1.5 animate-fade-up">
+            <input
+              id="vote-pin-confirm"
+              type="password"
+              inputmode="numeric"
+              maxlength="4"
+              autocomplete="off"
+              placeholder="PIN 재입력 확인"
+              oninput="handleVotePinConfirmInput(this)"
+              class="w-full px-4 py-3.5 rounded-2xl bg-surface text-[16px] font-semibold tracking-[0.35em] text-ink placeholder-muted/60 placeholder:tracking-normal focus:outline-none focus:ring-2 focus:ring-accent/35 transition"
+            />
+            <p id="vote-pin-match-hint" class="hidden text-[12px] font-semibold px-1"></p>
+          </div>
+
+          <p id="vote-pin-error" class="hidden text-[12px] font-semibold text-red-500 px-1"></p>
+        </div>
+      </div>
+
+      <!-- 5. Submit CTA -->
+      <button
+        id="submit-btn"
+        type="button"
+        disabled
+        onclick="submitVote()"
+        class="w-full py-4 rounded-2xl bg-accent hover:bg-accent-hover disabled:bg-[#CBD5E1] disabled:shadow-none disabled:cursor-not-allowed text-white text-[16px] font-bold transition active:scale-[0.99] flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(16,185,129,0.24)]"
+      >
+        <span id="submit-btn-text">투표하고 100P 적립하기</span>
+      </button>
+
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- TAB 2: 실시간 현황                                                -->
+    <!-- ================================================================ -->
+    <section id="view-live" class="hidden space-y-4 animate-fade-up">
+
+      <!-- 1. Live Poll Tally Card -->
+      <div class="bg-white rounded-3xl p-5 shadow-card">
+        <div class="flex items-center justify-between gap-2 mb-3.5">
+          <span id="live-question" class="text-[13px] font-bold text-accent">Q. 이 둘 중 더 좋은 것은?</span>
+          <span id="live-total" class="px-2.5 py-1 rounded-full bg-surface text-[12px] font-bold text-ink shrink-0">총 245명 참여</span>
+        </div>
+
+        <div class="w-full h-3.5 rounded-full bg-surface overflow-hidden flex mb-4">
+          <div id="live-dual-A" class="h-full bg-accent transition-all duration-500" style="width: 46%"></div>
+          <div id="live-dual-B" class="h-full bg-slatebar transition-all duration-500" style="width: 54%"></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-surface rounded-2xl p-3.5">
+            <div class="flex items-center gap-1.5 mb-1">
+              <span class="w-2 h-2 rounded-full bg-accent shrink-0"></span>
+              <span id="live-label-A" class="text-[13px] font-semibold text-ink truncate">교수님 휴강 공지</span>
+            </div>
+            <div class="flex items-baseline gap-1.5">
+              <span id="live-pct-A" class="text-[22px] font-bold text-accent">46%</span>
+              <span id="live-cnt-A" class="text-[12px] font-medium text-muted">113표</span>
+            </div>
+          </div>
+
+          <div class="bg-surface rounded-2xl p-3.5">
+            <div class="flex items-center gap-1.5 mb-1">
+              <span class="w-2 h-2 rounded-full bg-slatebar shrink-0"></span>
+              <span id="live-label-B" class="text-[13px] font-semibold text-ink truncate">시험 범위 축소</span>
+            </div>
+            <div class="flex items-baseline gap-1.5">
+              <span id="live-pct-B" class="text-[22px] font-bold text-slatebar">54%</span>
+              <span id="live-cnt-B" class="text-[12px] font-medium text-muted">132표</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Campus Booth Ranking Card -->
+      <div class="bg-white rounded-3xl p-5 shadow-card">
+        <h3 class="text-[15px] font-bold text-ink mb-4">부스별 참여 순위</h3>
+        <div id="booth-ranking-list" class="space-y-3.5"></div>
+      </div>
+
+      <!-- 3. Live Verification Feed Card -->
+      <div class="bg-white rounded-3xl p-5 shadow-card">
+        <h3 class="text-[15px] font-bold text-ink mb-4">실시간 인증</h3>
+        <ul id="recent-feed-list" class="space-y-3.5"></ul>
+      </div>
+
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- TAB 3: 내 포인트 (STRICT MANDATORY PIN LOCK)                      -->
+    <!-- ================================================================ -->
+    <section id="view-points" class="hidden space-y-4 animate-fade-up">
+      <div id="points-stage" class="space-y-4"></div>
+    </section>
+
+  </main>
+
+  <!-- ================================================================ -->
+  <!-- MODAL 1: VOTE COMPLETION MODAL                                   -->
+  <!-- ================================================================ -->
+  <div id="complete-modal" class="hidden fixed inset-0 z-40 bg-ink/40 backdrop-blur-[2px] flex items-center justify-center p-5">
+    <div class="w-full max-w-[360px] bg-white rounded-3xl p-6 text-center shadow-2xl animate-fade-up">
+      <div class="w-12 h-12 mx-auto rounded-full bg-accent-soft text-accent flex items-center justify-center mb-3.5 animate-pop-in">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+        </svg>
+      </div>
+      <h3 class="text-[20px] font-bold text-ink">+100P 적립 완료</h3>
+      <p id="complete-balance-text" class="text-[13px] font-semibold text-accent mt-1">현재 보유 포인트 700P</p>
+      <p id="complete-total-text" class="text-[12px] text-muted mt-0.5 mb-5">총 246명 참여</p>
+
+      <div class="bg-surface rounded-2xl p-4 text-left space-y-3 mb-5">
+        <div class="w-full h-2.5 rounded-full bg-white overflow-hidden flex">
+          <div id="modal-bar-A" class="h-full bg-accent transition-all duration-500" style="width: 46%"></div>
+          <div id="modal-bar-B" class="h-full bg-slatebar transition-all duration-500" style="width: 54%"></div>
+        </div>
+        <div class="flex items-center justify-between text-[13px] font-semibold">
+          <div class="flex items-center gap-1.5 min-w-0 pr-2">
+            <span class="w-2 h-2 rounded-full bg-accent shrink-0"></span>
+            <span id="modal-label-A" class="text-ink truncate">교수님 휴강 공지</span>
+          </div>
+          <span id="modal-stat-A" class="text-accent font-bold shrink-0">113표 · 46%</span>
+        </div>
+        <div class="flex items-center justify-between text-[13px] font-semibold">
+          <div class="flex items-center gap-1.5 min-w-0 pr-2">
+            <span class="w-2 h-2 rounded-full bg-slatebar shrink-0"></span>
+            <span id="modal-label-B" class="text-ink truncate">시험 범위 축소</span>
+          </div>
+          <span id="modal-stat-B" class="text-slatebar font-bold shrink-0">132표 · 54%</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <button
+          type="button"
+          onclick="goToLiveFromModal()"
+          class="py-3.5 rounded-2xl bg-surface hover:bg-[#E5E8EB] text-ink text-[14px] font-bold transition"
+        >
+          실시간 현황
+        </button>
+        <button
+          type="button"
+          onclick="goToPointsFromModal()"
+          class="py-3.5 rounded-2xl bg-accent hover:bg-accent-hover text-white text-[14px] font-bold transition"
+        >
+          내 포인트
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================ -->
+  <!-- MODAL 2: BARCODE COUPON MODAL                                    -->
+  <!-- ================================================================ -->
+  <div id="coupon-modal" class="hidden fixed inset-0 z-40 bg-ink/40 backdrop-blur-[2px] flex items-center justify-center p-5">
+    <div class="w-full max-w-[350px] bg-white rounded-3xl p-6 text-center shadow-2xl animate-fade-up">
+      <span class="inline-block px-2.5 py-1 rounded-full bg-accent-soft text-accent text-[11px] font-bold mb-2">모바일 교환권</span>
+      <h3 id="coupon-title" class="text-[19px] font-bold text-ink mb-5">교내 카페 아메리카노</h3>
+
+      <div class="bg-surface rounded-2xl p-5 mb-5">
+        <svg class="w-full h-14 text-ink" viewBox="0 0 240 56" fill="currentColor" aria-hidden="true">
+          <rect x="4" y="2" width="3" height="52"/><rect x="10" y="2" width="2" height="52"/><rect x="16" y="2" width="5" height="52"/>
+          <rect x="24" y="2" width="2" height="52"/><rect x="30" y="2" width="4" height="52"/><rect x="38" y="2" width="2" height="52"/>
+          <rect x="43" y="2" width="6" height="52"/><rect x="53" y="2" width="2" height="52"/><rect x="59" y="2" width="3" height="52"/>
+          <rect x="66" y="2" width="5" height="52"/><rect x="74" y="2" width="2" height="52"/><rect x="80" y="2" width="4" height="52"/>
+          <rect x="88" y="2" width="2" height="52"/><rect x="94" y="2" width="5" height="52"/><rect x="103" y="2" width="3" height="52"/>
+          <rect x="110" y="2" width="2" height="52"/><rect x="116" y="2" width="6" height="52"/><rect x="126" y="2" width="2" height="52"/>
+          <rect x="132" y="2" width="4" height="52"/><rect x="140" y="2" width="2" height="52"/><rect x="146" y="2" width="5" height="52"/>
+          <rect x="155" y="2" width="3" height="52"/><rect x="162" y="2" width="2" height="52"/><rect x="168" y="2" width="6" height="52"/>
+          <rect x="178" y="2" width="2" height="52"/><rect x="184" y="2" width="4" height="52"/><rect x="192" y="2" width="2" height="52"/>
+          <rect x="198" y="2" width="5" height="52"/><rect x="207" y="2" width="3" height="52"/><rect x="214" y="2" width="2" height="52"/>
+          <rect x="220" y="2" width="5" height="52"/><rect x="229" y="2" width="3" height="52"/><rect x="234" y="2" width="2" height="52"/>
+        </svg>
+        <p id="coupon-code" class="mt-3 font-mono text-[14px] font-bold tracking-widest text-ink">SV-8392-1042</p>
+        <p id="coupon-date" class="mt-1 text-[11px] font-medium text-muted">발급일: 2026.12.07</p>
+      </div>
+
+      <button
+        type="button"
+        onclick="closeCouponModal()"
+        class="w-full py-3.5 rounded-2xl bg-ink text-white text-[15px] font-bold transition hover:opacity-90"
+      >
+        확인
+      </button>
+    </div>
+  </div>
+
+  <!-- ================================================================ -->
+  <!-- MODAL 3: CONNECTION DIAGNOSTIC MODAL (STATUS DOT)                -->
+  <!-- ================================================================ -->
+  <div id="diagnostic-modal" class="hidden fixed inset-0 z-40 bg-ink/40 backdrop-blur-[2px] flex items-center justify-center p-5">
+    <div class="w-full max-w-[360px] bg-white rounded-3xl p-6 shadow-2xl animate-fade-up space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span id="diag-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+          <h3 id="diag-title" class="text-[16px] font-bold text-ink">연결 확인 중</h3>
+        </div>
+        <button type="button" onclick="closeDiagnosticModal()" class="text-muted hover:text-ink p-1" aria-label="닫기">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <p id="diag-message" class="text-[13px] text-muted leading-relaxed">Firebase Firestore에 연결하고 있습니다.</p>
+      <div id="diag-hint-box" class="hidden bg-surface rounded-2xl p-3.5 text-[12px] text-ink leading-relaxed">
+        Firestore 콘솔의 <strong>규칙(Rules)</strong> 탭에서 읽기·쓰기가 허용되어 있는지 확인해 주세요.
+      </div>
+      <button
+        type="button"
+        onclick="closeDiagnosticModal()"
+        class="w-full py-3 rounded-2xl bg-ink text-white text-[14px] font-bold transition"
+      >
+        닫기
+      </button>
+    </div>
+  </div>
+
+  <!-- ================================================================ -->
+  <!-- MODAL 4: HIDDEN SETTINGS MODAL (GEAR ICON)                       -->
+  <!-- ================================================================ -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-40 bg-ink/40 backdrop-blur-[2px] flex items-center justify-center p-5">
+    <div class="w-full max-w-[380px] max-h-[88vh] overflow-y-auto bg-white rounded-3xl p-6 shadow-2xl animate-fade-up space-y-5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-[17px] font-bold text-ink">설정</h3>
+        <button type="button" onclick="closeSettingsModal()" class="text-muted hover:text-ink p-1" aria-label="닫기">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- A. Live Poll Editor -->
+      <div class="space-y-2.5">
+        <p class="text-[13px] font-semibold text-muted">투표 주제 변경</p>
+        <input
+          id="cfg-question"
+          type="text"
+          placeholder="질문"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-surface text-[14px] font-medium text-ink focus:outline-none focus:ring-2 focus:ring-accent/35"
+        />
+        <div class="grid grid-cols-2 gap-2">
+          <input
+            id="cfg-opt-a"
+            type="text"
+            placeholder="선택지 A"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-surface text-[14px] font-medium text-ink focus:outline-none focus:ring-2 focus:ring-accent/35"
+          />
+          <input
+            id="cfg-opt-b"
+            type="text"
+            placeholder="선택지 B"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-surface text-[14px] font-medium text-ink focus:outline-none focus:ring-2 focus:ring-accent/35"
+          />
+        </div>
+        <button
+          type="button"
+          onclick="savePollConfig()"
+          class="w-full py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-[14px] font-bold transition"
+        >
+          주제 저장
+        </button>
+      </div>
+
+      <!-- B. Booth QR Link Generator -->
+      <div class="pt-4 border-t border-surface space-y-2.5">
+        <p class="text-[13px] font-semibold text-muted">부스별 QR 링크</p>
+        <select
+          id="qr-booth-select"
+          onchange="updateBoothQrUrl()"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-surface text-[14px] font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-accent/35"
+        ></select>
+        <div class="flex gap-2">
+          <input
+            id="qr-url-output"
+            type="text"
+            readonly
+            class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-surface text-[12px] font-mono text-muted focus:outline-none"
+          />
+          <button
+            type="button"
+            onclick="copyBoothQrUrl()"
+            class="px-3.5 py-2 rounded-xl bg-ink text-white text-[12px] font-bold shrink-0 hover:opacity-90 transition"
+          >
+            복사
+          </button>
+        </div>
+      </div>
+
+      <!-- C. 2-Step Reset to Pre-seeded 245 Votes -->
+      <div class="pt-4 border-t border-surface">
+        <div id="reset-row-1" class="flex items-center justify-between gap-2">
+          <span class="text-[13px] font-medium text-muted">사전 데이터(245명)로 초기화</span>
+          <button
+            type="button"
+            onclick="toggleResetConfirm(true)"
+            class="text-[13px] font-bold text-red-500 hover:text-red-600 shrink-0"
+          >
+            초기화
+          </button>
+        </div>
+
+        <div id="reset-row-2" class="hidden flex items-center justify-between bg-red-50 rounded-xl px-3.5 py-2.5">
+          <span class="text-[12px] font-semibold text-red-600">245명(46:54)으로 되돌릴까요?</span>
+          <div class="flex items-center gap-3 shrink-0">
+            <button type="button" onclick="toggleResetConfirm(false)" class="text-[12px] font-semibold text-muted">취소</button>
+            <button id="reset-confirm-btn" type="button" onclick="resetDemoData()" class="text-[12px] font-bold text-red-600">확인</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================ -->
+  <!-- STANDALONE FIREBASE v11 + SELF-HEALING SEEDING + MANDATORY PIN   -->
+  <!-- ================================================================ -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      addDoc,
+      updateDoc,
+      deleteDoc,
+      getDocs,
+      onSnapshot,
+      collection,
+      query,
+      orderBy,
+      limit,
+      increment,
+      arrayUnion,
+      serverTimestamp,
+      Timestamp,
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+    // ==================== HARDCODED FIREBASE CONFIG ====================
+    const firebaseConfig = {
+      apiKey: "AIzaSyAOU59fe7DZVwfz-xgKzJqgleEEuZhZWmY",
+      authDomain: "inucreativityproject.firebaseapp.com",
+      projectId: "inucreativityproject",
+      storageBucket: "inucreativityproject.firebasestorage.app",
+      messagingSenderId: "94987081524",
+      appId: "1:94987081524:web:159f6ad3b337a31555f761",
+      measurementId: "G-PY09JWV4G2",
+    };
+
+    // ==================== CONSTANTS ====================
+    const BOOTHS = [
+      '학생회관 앞',
+      '공과대학 옆',
+      '인문대 뒤편',
+      '중앙도서관 옆',
+      '기숙사 입구',
+    ];
+
+    const REWARDS = [
+      { id: 'conv', title: '편의점 1,000원권', cost: 500 },
+      { id: 'cafe', title: '교내 카페 아메리카노', cost: 1000 },
+      { id: 'meal', title: '학식 무료 식권', cost: 1500 },
+    ];
+
+    // Pre-seeded baseline: 113 vs 132 (total 245, 46% vs 54%), boothCounts sum = 245
+    const BASELINE_POLL = {
+      question: 'Q. 이 둘 중 더 좋은 것은?',
+      optionA: '교수님 휴강 공지',
+      optionB: '시험 범위 축소',
+      countA: 113,
+      countB: 132,
+      boothCounts: {
+        '학생회관 앞': 68,
+        '공과대학 옆': 59,
+        '인문대 뒤편': 47,
+        '중앙도서관 옆': 41,
+        '기숙사 입구': 30,
+      },
+      seededVersion: 4,
+    };
+
+    // ==================== PURE-JS SHA-256 (ZERO WebCrypto DEPENDENCY) ====================
+    function sha256Pure(input) {
+      const rightRotate = (value, amount) => (value >>> amount) | (value << (32 - amount));
+      const maxWord = Math.pow(2, 32);
+      const bytes = new TextEncoder().encode(input);
+      const bitLength = bytes.length * 8;
+      const hash = [];
+      const k = [];
+      let primeCounter = 0;
+      const isComposite = {};
+
+      for (let candidate = 2; primeCounter < 64; candidate++) {
+        if (!isComposite[candidate]) {
+          for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+          hash[primeCounter] = (Math.pow(candidate, 0.5) * maxWord) | 0;
+          k[primeCounter++] = (Math.pow(candidate, 1 / 3) * maxWord) | 0;
+        }
+      }
+
+      const padded = new Uint8Array(((bytes.length + 9 + 63) >> 6) << 6);
+      padded.set(bytes);
+      padded[bytes.length] = 0x80;
+      const view = new DataView(padded.buffer);
+      view.setUint32(padded.length - 4, bitLength, false);
+
+      const words = [];
+      for (let i = 0; i < padded.length; i += 4) {
+        words.push(view.getUint32(i, false));
+      }
+
+      for (let j = 0; j < words.length;) {
+        const w = words.slice(j, (j += 16));
+        const oldHash = hash.slice(0);
+        for (let i = 0; i < 64; i++) {
+          const w15 = w[i - 15];
+          const w2 = w[i - 2];
+          const a = hash[0];
+          const e = hash[4];
+          const temp1 =
+            hash[7] +
+            (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25)) +
+            ((e & hash[5]) ^ (~e & hash[6])) +
+            k[i] +
+            (w[i] =
+              i < 16
+                ? w[i]
+                : (w[i - 16] +
+                    (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) +
+                    w[i - 7] +
+                    (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))) |
+                  0);
+          const temp2 =
+            (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) +
+            ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+          hash.unshift((temp1 + temp2) | 0);
+          hash[4] = (hash[4] + temp1) | 0;
+          hash.pop();
+        }
+        for (let i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+      }
+
+      let hex = '';
+      for (let i = 0; i < 8; i++) {
+        for (let j = 3; j + 1; j--) {
+          const b = (hash[i] >> (j * 8)) & 255;
+          hex += (b < 16 ? '0' : '') + b.toString(16);
+        }
+      }
+      return hex;
+    }
+
+    function hashPin(studentId, pin) {
+      return sha256Pure(`smoke_vote_salt_v1:${studentId}:${pin}`);
+    }
+
+    // ==================== BRUTEFORCE PROTECTION (5 ATTEMPTS -> 30s LOCK) ====================
+    const failTracker = new Map();
+
+    function getLockRemaining(studentId) {
+      const rec = failTracker.get(studentId);
+      if (!rec || !rec.lockedUntil) return 0;
+      const left = Math.ceil((rec.lockedUntil - Date.now()) / 1000);
+      if (left <= 0) {
+        failTracker.delete(studentId);
+        return 0;
+      }
+      return left;
+    }
+
+    function recordPinFailure(studentId) {
+      const rec = failTracker.get(studentId) || { count: 0, lockedUntil: 0 };
+      rec.count += 1;
+      if (rec.count >= 5) {
+        rec.count = 0;
+        rec.lockedUntil = Date.now() + 30000;
+      }
+      failTracker.set(studentId, rec);
+      return rec;
+    }
+
+    function clearPinFailure(studentId) {
+      failTracker.delete(studentId);
+    }
+
+    // ==================== SAMPLE ASHTRAY CANVAS GENERATOR ====================
+    function createSampleAshtrayThumb(boothName) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 320;
+      canvas.height = 200;
+      const ctx = canvas.getContext('2d');
+
+      const grad = ctx.createLinearGradient(0, 0, 320, 200);
+      grad.addColorStop(0, '#334155');
+      grad.addColorStop(1, '#1E293B');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 320, 200);
+
+      // Ashtray outer rim
+      ctx.fillStyle = '#CBD5E1';
+      ctx.beginPath();
+      ctx.ellipse(160, 94, 72, 33, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ashtray inner bowl
+      ctx.fillStyle = '#475569';
+      ctx.beginPath();
+      ctx.ellipse(160, 96, 56, 23, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#64748B';
+      ctx.beginPath();
+      ctx.ellipse(160, 100, 44, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Extinguished cigarette butt
+      ctx.save();
+      ctx.translate(154, 96);
+      ctx.rotate(-0.28);
+      ctx.fillStyle = '#E2E8F0';
+      ctx.fillRect(-19, -4, 17, 8);
+      ctx.fillStyle = '#D97706';
+      ctx.fillRect(-2, -4, 17, 8);
+      ctx.fillStyle = '#1E293B';
+      ctx.fillRect(-23, -3.5, 4, 7);
+      ctx.restore();
+
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const stamp = `${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+      ctx.fillStyle = 'rgba(25, 31, 40, 0.8)';
+      ctx.fillRect(10, 160, 300, 30);
+
+      ctx.fillStyle = '#10B981';
+      ctx.beginPath();
+      ctx.arc(24, 175, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.fillText(`${boothName}  ·  ${stamp}`, 35, 179);
+
+      return canvas.toDataURL('image/jpeg', 0.55);
+    }
+
+    // ==================== APP STATE ====================
+    let db = null;
+    let auth = null;
+    let userCheckDebounce = null;
+    let vaultUserUnsub = null;
+    let vaultLockTimer = null;
+    let isSubmittingVote = false;
+    let isRedeeming = false;
+
+    const state = {
+      activeTab: 'vote',
+      poll: { ...BASELINE_POLL, boothCounts: { ...BASELINE_POLL.boothCounts } },
+      feed: [],
+      booth: resolveInitialBooth(),
+      authModeNote: '익명 인증 확인 중',
+      connStatus: 'connecting',
+      connTitle: '연결 중',
+      connDetail: '실시간 데이터베이스에 연결하고 있습니다.',
+
+      // Tab 1 (Vote) state
+      selectedChoice: null,
+      photoThumb: '',
+      voteStudentId: '',
+      voteUserStatus: 'unknown', // 'unknown' | 'existing' | 'new' | 'legacy'
+      votePin: '',
+      votePinConfirm: '',
+
+      // Tab 3 (Points Vault — strictly locked on every entry)
+      vaultUnlocked: false,
+      vaultStudentId: '',
+      vaultUserData: null,
+      vaultPinBuffer: '',
+      vaultError: '',
+    };
+
+    function resolveInitialBooth() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const paramBooth = params.get('booth');
+        if (paramBooth) {
+          const trimmed = paramBooth.trim();
+          const exact = BOOTHS.find((b) => b === trimmed);
+          if (exact) return exact;
+          const partial = BOOTHS.find((b) => b.includes(trimmed) || trimmed.includes(b));
+          if (partial) return partial;
+        }
+      } catch {
+        // Ignore
+      }
+      return BOOTHS[0];
+    }
+
+    // ==================== CONNECTION STATUS & DIAGNOSTIC MODAL ====================
+    function setConnectionStatus(status, title, detail) {
+      state.connStatus = status;
+      state.connTitle = title;
+      state.connDetail = detail;
+
+      const dot = document.getElementById('live-dot');
+      if (status === 'connected') {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-accent shadow-[0_0_0_3px_rgba(16,185,129,0.2)] transition-colors duration-300';
+      } else if (status === 'connecting') {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse transition-colors duration-300';
+      } else {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_0_3px_rgba(239,68,68,0.2)] transition-colors duration-300';
+      }
+    }
+
+    window.openDiagnosticModal = function () {
+      const dDot = document.getElementById('diag-dot');
+      const dTitle = document.getElementById('diag-title');
+      const dMsg = document.getElementById('diag-message');
+      const dHint = document.getElementById('diag-hint-box');
+
+      dDot.className =
+        state.connStatus === 'connected'
+          ? 'w-2.5 h-2.5 rounded-full bg-accent'
+          : state.connStatus === 'connecting'
+          ? 'w-2.5 h-2.5 rounded-full bg-amber-400'
+          : 'w-2.5 h-2.5 rounded-full bg-red-500';
+
+      dTitle.textContent = state.connTitle;
+      dMsg.textContent = state.connDetail;
+      dHint.classList.toggle('hidden', state.connStatus !== 'error');
+      document.getElementById('diagnostic-modal').classList.remove('hidden');
+    };
+
+    window.closeDiagnosticModal = function () {
+      document.getElementById('diagnostic-modal').classList.add('hidden');
+    };
+
+    function formatFirestoreError(err) {
+      const code = err?.code || 'unknown';
+      if (code === 'permission-denied') return 'Firestore 권한이 거부되었습니다. 보안 규칙(Rules)을 확인해 주세요.';
+      if (code === 'unavailable') return '네트워크 연결 상태를 확인해 주세요.';
+      return `오류(${code}): ${err?.message || '연결을 확인해 주세요.'}`;
+    }
+
+    // ==================== SELF-HEALING NON-VOLATILE SEEDING ====================
+    /**
+     * 1) Inspects `smoke_vote_polls/current` FIRST and independently.
+     *    Repairs/writes baseline (countA: 113, countB: 132, boothCounts sum: 245)
+     *    if missing, malformed, or total === 0. Never overwrites valid live totals.
+     * 2) Independently seeds demo students (`smoke_vote_students`) and feed (`smoke_vote_feed`).
+     */
+    async function ensureSeedData(forceReset = false) {
+      // Step 1: Poll document (HIGHEST PRIORITY — runs first and independently)
+      const pollRef = doc(db, 'smoke_vote_polls', 'current');
+      const pollSnap = await getDoc(pollRef);
+
+      let needsPollSeed = forceReset || !pollSnap.exists();
+      if (!needsPollSeed) {
+        const d = pollSnap.data();
+        const validCounts = typeof d.countA === 'number' && typeof d.countB === 'number' && (d.countA + d.countB) > 0;
+        const hasValidBooths = d.boothCounts && typeof d.boothCounts === 'object' && Object.keys(d.boothCounts).length > 0;
+        if (!validCounts || !hasValidBooths) {
+          needsPollSeed = true;
+        }
+      }
+
+      if (needsPollSeed) {
+        await setDoc(pollRef, {
+          ...BASELINE_POLL,
+          boothCounts: { ...BASELINE_POLL.boothCounts },
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      // Step 2: Demo students (isolated try/catch so it never blocks poll tally)
+      try {
+        const now = Date.now();
+        const demoStudents = [
+          {
+            id: '20231234',
+            points: 600,
+            votes: 6,
+            coupons: [],
+            history: [
+              {
+                booth: '학생회관 앞',
+                choice: 'B',
+                choiceLabel: '시험 범위 축소',
+                points: 100,
+                thumb: createSampleAshtrayThumb('학생회관 앞'),
+                createdAtMs: now - 1000 * 60 * 18,
+              },
+            ],
+          },
+          {
+            id: '20220518',
+            points: 1100,
+            votes: 11,
+            coupons: [
+              {
+                code: 'SV-2026-0518',
+                title: '편의점 1,000원권',
+                date: '2026.12.06',
+                createdAtMs: now - 1000 * 60 * 60 * 24,
+              },
+            ],
+            history: [
+              {
+                booth: '공과대학 옆',
+                choice: 'A',
+                choiceLabel: '교수님 휴강 공지',
+                points: 100,
+                thumb: createSampleAshtrayThumb('공과대학 옆'),
+                createdAtMs: now - 1000 * 60 * 11,
+              },
+              {
+                booth: '인문대 뒤편',
+                choice: 'B',
+                choiceLabel: '시험 범위 축소',
+                points: 100,
+                thumb: createSampleAshtrayThumb('인문대 뒤편'),
+                createdAtMs: now - 1000 * 60 * 60 * 4,
+              },
+            ],
+          },
+        ];
+
+        for (const s of demoStudents) {
+          const sRef = doc(db, 'smoke_vote_students', s.id);
+          const sSnap = await getDoc(sRef);
+          if (forceReset || !sSnap.exists() || !sSnap.data().pinHash) {
+            await setDoc(sRef, {
+              points: s.points,
+              votes: s.votes,
+              pinHash: hashPin(s.id, '1234'),
+              coupons: s.coupons,
+              history: s.history,
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+      } catch (studentErr) {
+        console.warn('[Smoke Vote] Student seed warning:', studentErr);
+      }
+
+      // Step 3: Feed items (isolated try/catch)
+      try {
+        const feedCol = collection(db, 'smoke_vote_feed');
+        if (forceReset) {
+          const existing = await getDocs(feedCol);
+          await Promise.all(existing.docs.map((d) => deleteDoc(d.ref)));
+        }
+
+        const feedCheck = await getDocs(query(feedCol, limit(1)));
+        if (feedCheck.empty) {
+          const now = Date.now();
+          const seedFeed = [
+            {
+              booth: '학생회관 앞',
+              choice: 'B',
+              choiceLabel: '시험 범위 축소',
+              studentMask: '2023****',
+              thumb: createSampleAshtrayThumb('학생회관 앞'),
+              createdAt: Timestamp.fromMillis(now - 1000 * 60 * 3),
+              createdAtMs: now - 1000 * 60 * 3,
+            },
+            {
+              booth: '공과대학 옆',
+              choice: 'A',
+              choiceLabel: '교수님 휴강 공지',
+              studentMask: '2022****',
+              thumb: createSampleAshtrayThumb('공과대학 옆'),
+              createdAt: Timestamp.fromMillis(now - 1000 * 60 * 11),
+              createdAtMs: now - 1000 * 60 * 11,
+            },
+            {
+              booth: '인문대 뒤편',
+              choice: 'B',
+              choiceLabel: '시험 범위 축소',
+              studentMask: '2024****',
+              thumb: createSampleAshtrayThumb('인문대 뒤편'),
+              createdAt: Timestamp.fromMillis(now - 1000 * 60 * 24),
+              createdAtMs: now - 1000 * 60 * 24,
+            },
+            {
+              booth: '중앙도서관 옆',
+              choice: 'A',
+              choiceLabel: '교수님 휴강 공지',
+              studentMask: '2021****',
+              thumb: createSampleAshtrayThumb('중앙도서관 옆'),
+              createdAt: Timestamp.fromMillis(now - 1000 * 60 * 39),
+              createdAtMs: now - 1000 * 60 * 39,
+            },
+          ];
+          await Promise.all(seedFeed.map((item) => addDoc(feedCol, item)));
+        }
+      } catch (feedErr) {
+        console.warn('[Smoke Vote] Feed seed warning:', feedErr);
+      }
+    }
+
+    // ==================== FIREBASE BOOTSTRAP ====================
+    async function initApp() {
+      renderBoothPills();
+      populateQrBoothSelect();
+      renderPollAndLiveUI();
+      renderPointsStage();
+      setConnectionStatus('connecting', '연결 중', '실시간 데이터베이스에 연결하고 있습니다.');
+
+      try {
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        try {
+          await signInAnonymously(auth);
+          state.authModeNote = '익명 인증 연결됨';
+        } catch (authErr) {
+          console.warn('[Smoke Vote] Anonymous Auth unavailable, continuing directly:', authErr);
+          state.authModeNote = '테스트 모드 직접 연결';
+        }
+
+        try {
+          await ensureSeedData(false);
+        } catch (seedErr) {
+          console.error('[Smoke Vote] Seed error:', seedErr);
+          setConnectionStatus('error', '연결 오류', formatFirestoreError(seedErr));
+        }
+
+        // Real-time Listener 1: Current Poll Tally (`countA`, `countB`, `boothCounts`)
+        onSnapshot(
+          doc(db, 'smoke_vote_polls', 'current'),
+          (snap) => {
+            setConnectionStatus('connected', '실시간 연결됨', `inucreativityproject · ${state.authModeNote}`);
+            if (snap.exists()) {
+              const raw = snap.data();
+              const countA = typeof raw.countA === 'number' ? raw.countA : BASELINE_POLL.countA;
+              const countB = typeof raw.countB === 'number' ? raw.countB : BASELINE_POLL.countB;
+              const boothCounts =
+                raw.boothCounts && typeof raw.boothCounts === 'object'
+                  ? raw.boothCounts
+                  : { ...BASELINE_POLL.boothCounts };
+
+              state.poll = {
+                question: raw.question || BASELINE_POLL.question,
+                optionA: raw.optionA || BASELINE_POLL.optionA,
+                optionB: raw.optionB || BASELINE_POLL.optionB,
+                countA,
+                countB,
+                boothCounts,
+              };
+              renderPollAndLiveUI();
+            }
+          },
+          (err) => {
+            console.error('[Smoke Vote] Poll listener error:', err);
+            setConnectionStatus('error', '연결 오류', formatFirestoreError(err));
+          }
+        );
+
+        // Real-time Listener 2: Recent Feed (top 10)
+        const feedQuery = query(collection(db, 'smoke_vote_feed'), orderBy('createdAt', 'desc'), limit(10));
+        onSnapshot(
+          feedQuery,
+          (qSnap) => {
+            const list = [];
+            qSnap.forEach((d) => {
+              const data = d.data();
+              const ms = data.createdAt?.toMillis ? data.createdAt.toMillis() : (data.createdAtMs || Date.now());
+              list.push({ id: d.id, ...data, _ms: ms });
+            });
+            state.feed = list;
+            renderFeedUI();
+          },
+          (err) => {
+            console.error('[Smoke Vote] Feed listener error:', err);
+          }
+        );
+      } catch (err) {
+        console.error('[Smoke Vote] Firebase init failed:', err);
+        setConnectionStatus('error', '초기화 오류', formatFirestoreError(err));
+      }
+    }
+
+    // ==================== RENDER: TAB 1 & TAB 2 ====================
+    function renderBoothPills() {
+      const container = document.getElementById('booth-pills');
+      container.innerHTML = BOOTHS.map((b) => {
+        const active = b === state.booth;
+        return `
+          <button
+            type="button"
+            onclick="selectBooth('${escapeHtml(b)}')"
+            class="px-3.5 py-2 rounded-full text-[13px] font-semibold transition-all ${
+              active
+                ? 'bg-accent text-white shadow-[0_2px_8px_rgba(16,185,129,0.25)]'
+                : 'bg-surface text-muted hover:text-ink'
+            }"
+          >
+            ${escapeHtml(b)}
+          </button>
+        `;
+      }).join('');
+    }
+
+    window.selectBooth = function (boothName) {
+      state.booth = boothName;
+      renderBoothPills();
+    };
+
+    function populateQrBoothSelect() {
+      const sel = document.getElementById('qr-booth-select');
+      sel.innerHTML = BOOTHS.map((b) => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
+      sel.value = state.booth;
+      updateBoothQrUrl();
+    }
+
+    function renderPollAndLiveUI() {
+      const { question, optionA, optionB, countA = 0, countB = 0, boothCounts = {} } = state.poll;
+      const total = (countA || 0) + (countB || 0);
+      const pctA = total > 0 ? Math.round((countA / total) * 100) : 50;
+      const pctB = total > 0 ? 100 - pctA : 50;
+
+      // Tab 1
+      document.getElementById('vote-question').textContent = question;
+      document.getElementById('choice-text-A').textContent = optionA;
+      document.getElementById('choice-text-B').textContent = optionB;
+
+      // Tab 2
+      document.getElementById('live-question').textContent = question;
+      document.getElementById('live-total').textContent = `총 ${total.toLocaleString()}명 참여`;
+      document.getElementById('live-label-A').textContent = optionA;
+      document.getElementById('live-label-B').textContent = optionB;
+      document.getElementById('live-pct-A').textContent = `${pctA}%`;
+      document.getElementById('live-pct-B').textContent = `${pctB}%`;
+      document.getElementById('live-cnt-A').textContent = `${countA.toLocaleString()}표`;
+      document.getElementById('live-cnt-B').textContent = `${countB.toLocaleString()}표`;
+      document.getElementById('live-dual-A').style.width = `${pctA}%`;
+      document.getElementById('live-dual-B').style.width = `${pctB}%`;
+
+      // Booth Ranking
+      const ranked = BOOTHS.map((name) => [name, Number(boothCounts[name] || 0)]).sort((a, b) => b[1] - a[1]);
+      const maxCnt = Math.max(1, ranked[0]?.[1] || 1);
+
+      document.getElementById('booth-ranking-list').innerHTML = ranked
+        .map(([name, cnt], idx) => {
+          const widthPct = Math.round((cnt / maxCnt) * 100);
+          return `
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-4 text-[13px] font-bold ${idx === 0 ? 'text-accent' : 'text-muted'}">${idx + 1}</span>
+                  <span class="text-[14px] font-semibold text-ink truncate">${escapeHtml(name)}</span>
+                </div>
+                <span class="text-[13px] font-bold text-ink shrink-0">${cnt.toLocaleString()}회</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-surface overflow-hidden">
+                <div class="h-full rounded-full ${idx === 0 ? 'bg-accent' : 'bg-[#6EE7B7]'} transition-all duration-500" style="width: ${widthPct}%"></div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function renderFeedUI() {
+      const listEl = document.getElementById('recent-feed-list');
+      if (!state.feed.length) {
+        listEl.innerHTML = '<li class="text-[13px] text-muted text-center py-3">인증 기록이 없습니다.</li>';
+        return;
+      }
+
+      listEl.innerHTML = state.feed
+        .map((item) => {
+          const thumbHtml = item.thumb
+            ? `<img src="${escapeHtml(item.thumb)}" alt="인증 썸네일" class="w-10 h-10 rounded-xl object-cover bg-surface shrink-0" />`
+            : `<div class="w-10 h-10 rounded-xl bg-surface flex items-center justify-center text-muted shrink-0">
+                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                   <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                 </svg>
+               </div>`;
+
+          return `
+            <li class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                ${thumbHtml}
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[14px] font-semibold text-ink">${escapeHtml(item.studentMask || '익명')}</span>
+                    <span class="text-[12px] text-muted truncate">· ${escapeHtml(item.booth || '')}</span>
+                  </div>
+                  <p class="text-[12px] text-muted mt-0.5">${formatRelativeTime(item._ms)}</p>
+                </div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-accent-soft text-accent text-[11px] font-bold shrink-0 max-w-[114px] truncate">
+                ${escapeHtml(item.choiceLabel || '')}
+              </span>
+            </li>
+          `;
+        })
+        .join('');
+    }
+
+    // ==================== TAB SWITCHING (STRICT VAULT RE-LOCK) ====================
+    window.switchTab = function (tab) {
+      if (state.activeTab === 'points' && tab !== 'points') {
+        lockPointsVault(false);
+      }
+      if (tab === 'points' && state.activeTab !== 'points') {
+        lockPointsVault(false);
+      }
+
+      state.activeTab = tab;
+      ['vote', 'live', 'points'].forEach((k) => {
+        document.getElementById(`view-${k}`).classList.toggle('hidden', k !== tab);
+        const btn = document.getElementById(`tab-${k}`);
+        btn.className =
+          k === tab
+            ? 'py-2.5 rounded-xl text-[14px] font-semibold transition-all bg-white text-ink shadow-[0_1px_4px_rgba(0,0,0,0.06)]'
+            : 'py-2.5 rounded-xl text-[14px] font-medium transition-all text-muted hover:text-ink';
+      });
+
+      if (tab === 'points') {
+        renderPointsStage();
+      }
+    };
+
+    // ==================== TAB 1 INTERACTIONS ====================
+    window.selectChoice = function (choice) {
+      state.selectedChoice = choice;
+      ['A', 'B'].forEach((k) => {
+        const card = document.getElementById(`choice-${k}`);
+        const badge = document.getElementById(`choice-badge-${k}`);
+        const check = document.getElementById(`choice-check-${k}`);
+        const text = document.getElementById(`choice-text-${k}`);
+        const active = k === choice;
+
+        if (active) {
+          card.classList.remove('bg-surface');
+          card.classList.add('bg-accent-soft', 'ring-2', 'ring-accent/35');
+          badge.className = 'text-[12px] font-bold text-accent';
+          text.className = 'text-[15px] font-bold text-accent-hover leading-snug break-keep mt-2.5';
+          check.classList.remove('hidden');
+        } else {
+          card.classList.add('bg-surface');
+          card.classList.remove('bg-accent-soft', 'ring-2', 'ring-accent/35');
+          badge.className = 'text-[12px] font-bold text-muted';
+          text.className = 'text-[15px] font-bold text-ink leading-snug break-keep mt-2.5';
+          check.classList.add('hidden');
+        }
+      });
+      updateSubmitButtonState();
+    };
+
+    function compressPhoto(dataUrl) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 320;
+          const scale = Math.min(1, maxW / img.width);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.55));
+        };
+        img.onerror = reject;
+        img.src = dataUrl;
+      });
+    }
+
+    window.handlePhotoSelect = function (event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        showToast('이미지 파일만 업로드할 수 있습니다.', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
+          setPhotoPreview(await compressPhoto(e.target.result));
+        } catch {
+          showToast('사진 처리 중 오류가 발생했습니다.', 'error');
+        }
+      };
+      reader.readAsDataURL(file);
+    };
+
+    function setPhotoPreview(dataUrl) {
+      state.photoThumb = dataUrl;
+      document.getElementById('photo-preview').src = dataUrl;
+      document.getElementById('photo-empty').classList.add('hidden');
+      document.getElementById('photo-preview-wrap').classList.remove('hidden');
+      document.getElementById('photo-done-badge').classList.remove('hidden');
+      updateSubmitButtonState();
+    }
+
+    window.clearPhoto = function () {
+      state.photoThumb = '';
+      document.getElementById('photo-input').value = '';
+      document.getElementById('photo-preview-wrap').classList.add('hidden');
+      document.getElementById('photo-done-badge').classList.add('hidden');
+      document.getElementById('photo-empty').classList.remove('hidden');
+      updateSubmitButtonState();
+    };
+
+    window.generateSamplePhoto = function () {
+      setPhotoPreview(createSampleAshtrayThumb(state.booth));
+    };
+
+    window.handleVoteStudentIdInput = function (el) {
+      el.value = el.value.replace(/[^0-9]/g, '');
+      const id = el.value.trim();
+      state.voteStudentId = id;
+      hideVotePinError();
+
+      clearTimeout(userCheckDebounce);
+      if (id.length < 4 || !db) {
+        state.voteUserStatus = 'unknown';
+        renderVotePinModeUI();
+        updateSubmitButtonState();
+        return;
+      }
+
+      document.getElementById('vote-pin-checking').classList.remove('hidden');
+      userCheckDebounce = setTimeout(async () => {
+        try {
+          const snap = await getDoc(doc(db, 'smoke_vote_students', id));
+          if (state.voteStudentId !== id) return;
+          if (!snap.exists()) {
+            state.voteUserStatus = 'new';
+          } else if (snap.data().pinHash) {
+            state.voteUserStatus = 'existing';
+          } else {
+            state.voteUserStatus = 'legacy';
+          }
+        } catch (err) {
+          console.error('[Smoke Vote] Student lookup error:', err);
+          state.voteUserStatus = 'unknown';
+        } finally {
+          document.getElementById('vote-pin-checking').classList.add('hidden');
+          renderVotePinModeUI();
+          updateSubmitButtonState();
+        }
+      }, 260);
+    };
+
+    function renderVotePinModeUI() {
+      const label = document.getElementById('vote-pin-label');
+      const confirmWrap = document.getElementById('vote-pin-confirm-wrap');
+
+      if (state.voteUserStatus === 'existing') {
+        label.textContent = '본인 확인 PIN 4자리';
+        label.className = 'text-[12px] font-semibold text-accent';
+        confirmWrap.classList.add('hidden');
+      } else if (state.voteUserStatus === 'new' || state.voteUserStatus === 'legacy') {
+        label.textContent = 'PIN 4자리 설정 (신규 등록)';
+        label.className = 'text-[12px] font-semibold text-ink';
+        confirmWrap.classList.remove('hidden');
+      } else {
+        label.textContent = '본인 확인 PIN 4자리';
+        label.className = 'text-[12px] font-semibold text-muted';
+        confirmWrap.classList.add('hidden');
+      }
+      updatePinMatchHint();
+    }
+
+    window.handleVotePinInput = function (el) {
+      el.value = el.value.replace(/[^0-9]/g, '').slice(0, 4);
+      state.votePin = el.value;
+      hideVotePinError();
+      updatePinMatchHint();
+      updateSubmitButtonState();
+    };
+
+    window.handleVotePinConfirmInput = function (el) {
+      el.value = el.value.replace(/[^0-9]/g, '').slice(0, 4);
+      state.votePinConfirm = el.value;
+      hideVotePinError();
+      updatePinMatchHint();
+      updateSubmitButtonState();
+    };
+
+    function updatePinMatchHint() {
+      const hint = document.getElementById('vote-pin-match-hint');
+      const needsConfirm = state.voteUserStatus === 'new' || state.voteUserStatus === 'legacy';
+      if (!needsConfirm || state.votePinConfirm.length === 0) {
+        hint.classList.add('hidden');
+        return;
+      }
+      hint.classList.remove('hidden');
+      if (state.votePin.length === 4 && state.votePin === state.votePinConfirm) {
+        hint.textContent = 'PIN이 일치합니다';
+        hint.className = 'text-[12px] font-semibold text-accent px-1';
+      } else {
+        hint.textContent = 'PIN이 일치하지 않습니다';
+        hint.className = 'text-[12px] font-semibold text-red-500 px-1';
+      }
+    }
+
+    function showVotePinError(msg) {
+      const el = document.getElementById('vote-pin-error');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function hideVotePinError() {
+      const el = document.getElementById('vote-pin-error');
+      el.classList.add('hidden');
+    }
+
+    function updateSubmitButtonState() {
+      const btn = document.getElementById('submit-btn');
+      const hasChoice = Boolean(state.selectedChoice);
+      const hasPhoto = Boolean(state.photoThumb);
+      const hasValidId = /^\d{4,12}$/.test(state.voteStudentId);
+      const hasValidPin = /^\d{4}$/.test(state.votePin);
+      const needsConfirm = state.voteUserStatus === 'new' || state.voteUserStatus === 'legacy';
+      const confirmValid = !needsConfirm || (state.votePinConfirm === state.votePin && /^\d{4}$/.test(state.votePinConfirm));
+
+      btn.disabled = isSubmittingVote || !(hasChoice && hasPhoto && hasValidId && hasValidPin && confirmValid);
+    }
+
+    // ==================== SUBMIT VOTE (ATOMIC INCREMENT ON countA/countB & boothCounts) ====================
+    window.submitVote = async function () {
+      if (!db || isSubmittingVote) return;
+
+      const studentId = state.voteStudentId;
+      const pin = state.votePin;
+
+      const lockLeft = getLockRemaining(studentId);
+      if (lockLeft > 0) {
+        showVotePinError(`5회 오류로 잠겼습니다. ${lockLeft}초 후 다시 시도해 주세요.`);
+        return;
+      }
+
+      isSubmittingVote = true;
+      const btnText = document.getElementById('submit-btn-text');
+      btnText.textContent = '반영 중...';
+      updateSubmitButtonState();
+
+      try {
+        const studentRef = doc(db, 'smoke_vote_students', studentId);
+        const studentSnap = await getDoc(studentRef);
+        const enteredHash = hashPin(studentId, pin);
+        let nextTotalPoints = 100;
+
+        if (studentSnap.exists() && studentSnap.data().pinHash) {
+          if (enteredHash !== studentSnap.data().pinHash) {
+            const rec = recordPinFailure(studentId);
+            if (rec.lockedUntil > Date.now()) {
+              showVotePinError('5회 오류로 30초간 잠겼습니다.');
+            } else {
+              showVotePinError(`PIN이 올바르지 않습니다 (${rec.count}/5)`);
+            }
+            return;
+          }
+          clearPinFailure(studentId);
+          nextTotalPoints = Number(studentSnap.data().points || 0) + 100;
+        } else {
+          if (state.votePinConfirm !== pin) {
+            state.voteUserStatus = studentSnap.exists() ? 'legacy' : 'new';
+            renderVotePinModeUI();
+            showVotePinError('PIN 4자리를 동일하게 재입력해 주세요.');
+            return;
+          }
+          clearPinFailure(studentId);
+          nextTotalPoints = (studentSnap.exists() ? Number(studentSnap.data().points || 0) : 0) + 100;
+        }
+
+        const choice = state.selectedChoice;
+        const choiceLabel = choice === 'A' ? state.poll.optionA : state.poll.optionB;
+        const nowMs = Date.now();
+
+        // 1. Atomically increment countA/countB and boothCounts.{booth} on smoke_vote_polls/current
+        const pollRef = doc(db, 'smoke_vote_polls', 'current');
+        await updateDoc(pollRef, {
+          [choice === 'A' ? 'countA' : 'countB']: increment(1),
+          [`boothCounts.${state.booth}`]: increment(1),
+          updatedAt: serverTimestamp(),
+        });
+
+        // 2. Credit +100P and save pinHash to smoke_vote_students/{studentId}
+        const studentPayload = {
+          points: increment(100),
+          votes: increment(1),
+          history: arrayUnion({
+            booth: state.booth,
+            choice,
+            choiceLabel,
+            points: 100,
+            thumb: state.photoThumb,
+            createdAtMs: nowMs,
+          }),
+          updatedAt: serverTimestamp(),
+        };
+        if (!studentSnap.exists() || !studentSnap.data().pinHash) {
+          studentPayload.pinHash = enteredHash;
+          if (!studentSnap.exists()) studentPayload.coupons = [];
+        }
+        await setDoc(studentRef, studentPayload, { merge: true });
+
+        // 3. Add anonymized entry to live feed
+        await addDoc(collection(db, 'smoke_vote_feed'), {
+          booth: state.booth,
+          choice,
+          choiceLabel,
+          studentMask: maskStudentId(studentId),
+          thumb: state.photoThumb,
+          createdAt: serverTimestamp(),
+          createdAtMs: nowMs,
+        });
+
+        // Compute updated tally for completion modal
+        const nextA = (state.poll.countA || 0) + (choice === 'A' ? 1 : 0);
+        const nextB = (state.poll.countB || 0) + (choice === 'B' ? 1 : 0);
+        const nextTotal = nextA + nextB;
+        const pctA = nextTotal > 0 ? Math.round((nextA / nextTotal) * 100) : 50;
+        const pctB = nextTotal > 0 ? 100 - pctA : 50;
+
+        document.getElementById('complete-balance-text').textContent = `현재 보유 포인트 ${nextTotalPoints.toLocaleString()}P`;
+        document.getElementById('complete-total-text').textContent = `${state.booth} · 총 ${nextTotal.toLocaleString()}명 참여`;
+        document.getElementById('modal-label-A').textContent = state.poll.optionA;
+        document.getElementById('modal-label-B').textContent = state.poll.optionB;
+        document.getElementById('modal-stat-A').textContent = `${nextA.toLocaleString()}표 · ${pctA}%`;
+        document.getElementById('modal-stat-B').textContent = `${nextB.toLocaleString()}표 · ${pctB}%`;
+        document.getElementById('modal-bar-A').style.width = `${pctA}%`;
+        document.getElementById('modal-bar-B').style.width = `${pctB}%`;
+        document.getElementById('complete-modal').classList.remove('hidden');
+
+        // Reset form fields
+        window.selectChoice(null);
+        window.clearPhoto();
+        state.votePin = '';
+        state.votePinConfirm = '';
+        document.getElementById('vote-pin-input').value = '';
+        document.getElementById('vote-pin-confirm').value = '';
+        state.voteUserStatus = 'existing';
+        renderVotePinModeUI();
+      } catch (err) {
+        console.error('[Smoke Vote] Submit error:', err);
+        setConnectionStatus('error', '저장 오류', formatFirestoreError(err));
+        showToast('저장에 실패했습니다. 연결 상태를 확인해 주세요.', 'error');
+      } finally {
+        isSubmittingVote = false;
+        btnText.textContent = '투표하고 100P 적립하기';
+        updateSubmitButtonState();
+      }
+    };
+
+    window.goToLiveFromModal = function () {
+      document.getElementById('complete-modal').classList.add('hidden');
+      window.switchTab('live');
+    };
+
+    window.goToPointsFromModal = function () {
+      document.getElementById('complete-modal').classList.add('hidden');
+      window.switchTab('points');
+    };
+
+    // ==================== TAB 3: STRICT MANDATORY PIN VAULT ====================
+    function clearVaultLockTimer() {
+      if (vaultLockTimer) {
+        clearInterval(vaultLockTimer);
+        vaultLockTimer = null;
+      }
+    }
+
+    function lockPointsVault(shouldRender = true) {
+      clearVaultLockTimer();
+      if (vaultUserUnsub) {
+        vaultUserUnsub();
+        vaultUserUnsub = null;
+      }
+      state.vaultUnlocked = false;
+      state.vaultUserData = null;
+      state.vaultPinBuffer = '';
+      state.vaultError = '';
+      if (shouldRender) renderPointsStage();
+    }
+
+    window.lockVaultNow = function () {
+      lockPointsVault(true);
+      showToast('내 포인트가 잠겼습니다.');
+    };
+
+    function renderPointsStage() {
+      clearVaultLockTimer();
+      const stage = document.getElementById('points-stage');
+      if (state.vaultUnlocked && state.vaultUserData) {
+        renderUnlockedVault(stage);
+      } else {
+        renderVaultLockScreen(stage);
+      }
+    }
+
+    function renderVaultLockScreen(container) {
+      const id = state.vaultStudentId;
+      const lockSecs = id ? getLockRemaining(id) : 0;
+      const isLockedOut = lockSecs > 0;
+
+      const dotsHtml = [0, 1, 2, 3]
+        .map((i) => {
+          const filled = i < state.vaultPinBuffer.length;
+          return `<span class="w-3.5 h-3.5 rounded-full transition-all duration-150 ${
+            filled ? 'bg-accent scale-110' : 'bg-[#DDE1E6]'
+          }"></span>`;
+        })
+        .join('');
+
+      const keyBtnClass =
+        'h-14 rounded-2xl text-[22px] font-semibold text-ink hover:bg-surface active:bg-[#E5E8EB] active:scale-95 transition flex items-center justify-center select-none';
+
+      container.innerHTML = `
+        <div class="bg-white rounded-3xl p-6 shadow-card text-center animate-fade-up">
+          <div class="w-11 h-11 mx-auto rounded-full bg-accent-soft text-accent flex items-center justify-center mb-3">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+          </div>
+
+          <h3 class="text-[18px] font-bold text-ink">내 포인트 잠금 해제</h3>
+          <p class="text-[12px] font-medium text-muted mt-1 mb-4">학번과 4자리 PIN을 입력해 주세요</p>
+
+          <div class="mb-2.5 text-left">
+            <input
+              id="vault-student-id"
+              type="text"
+              inputmode="numeric"
+              maxlength="12"
+              value="${escapeHtml(id)}"
+              placeholder="학번 입력 (예: 20231234)"
+              oninput="handleVaultStudentIdInput(this)"
+              class="w-full px-4 py-3 rounded-2xl bg-surface text-[15px] font-semibold text-ink text-center placeholder-muted/60 focus:outline-none focus:ring-2 focus:ring-accent/35"
+            />
+          </div>
+
+          <div class="flex items-center justify-center gap-1.5 flex-wrap mb-5">
+            <span class="text-[11px] font-medium text-muted">체험:</span>
+            <button type="button" onclick="fillDemoVaultId('20231234')" class="px-2 py-0.5 rounded-full bg-surface hover:bg-[#E5E8EB] text-[11px] font-semibold text-ink transition">20231234</button>
+            <button type="button" onclick="fillDemoVaultId('20220518')" class="px-2 py-0.5 rounded-full bg-surface hover:bg-[#E5E8EB] text-[11px] font-semibold text-ink transition">20220518</button>
+            <span class="text-[11px] font-semibold text-accent">· PIN 1234</span>
+          </div>
+
+          <div id="vault-pin-dots" class="flex items-center justify-center gap-4 mb-3">
+            ${dotsHtml}
+          </div>
+
+          <p id="vault-error-msg" class="min-h-[18px] text-[12px] font-semibold ${
+            isLockedOut || state.vaultError ? 'text-red-500' : 'text-transparent'
+          } mb-4">
+            ${isLockedOut ? `5회 오류로 잠겼습니다. ${lockSecs}초 후 다시 시도해 주세요.` : escapeHtml(state.vaultError || '.')}
+          </p>
+
+          <div class="grid grid-cols-3 gap-2 max-w-[270px] mx-auto ${isLockedOut ? 'opacity-40 pointer-events-none' : ''}">
+            ${[1, 2, 3, 4, 5, 6, 7, 8, 9]
+              .map((n) => `<button type="button" onclick="pressVaultKey('${n}')" class="${keyBtnClass}">${n}</button>`)
+              .join('')}
+            <button type="button" onclick="clearVaultPin()" class="${keyBtnClass} text-[13px] font-semibold text-muted">초기화</button>
+            <button type="button" onclick="pressVaultKey('0')" class="${keyBtnClass}">0</button>
+            <button type="button" onclick="pressVaultBackspace()" aria-label="지우기" class="${keyBtnClass} text-muted">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M3 12l6.414 6.414a2 2 0 001.414.586H19a2 2 0 002-2V7a2 2 0 00-2-2h-8.172a2 2 0 00-1.414.586L3 12z" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      `;
+
+      if (isLockedOut) {
+        vaultLockTimer = setInterval(() => {
+          const left = getLockRemaining(state.vaultStudentId);
+          const msgEl = document.getElementById('vault-error-msg');
+          if (left <= 0) {
+            clearVaultLockTimer();
+            state.vaultError = '';
+            renderPointsStage();
+          } else if (msgEl) {
+            msgEl.textContent = `5회 오류로 잠겼습니다. ${left}초 후 다시 시도해 주세요.`;
+          }
+        }, 1000);
+      }
+    }
+
+    window.handleVaultStudentIdInput = function (el) {
+      el.value = el.value.replace(/[^0-9]/g, '');
+      state.vaultStudentId = el.value.trim();
+      state.vaultError = '';
+    };
+
+    window.fillDemoVaultId = function (id) {
+      state.vaultStudentId = id;
+      state.vaultPinBuffer = '';
+      state.vaultError = '';
+      renderPointsStage();
+    };
+
+    window.clearVaultPin = function () {
+      state.vaultPinBuffer = '';
+      state.vaultError = '';
+      renderPointsStage();
+    };
+
+    window.pressVaultKey = function (digit) {
+      if (state.vaultUnlocked) return;
+      if (!/^\d{4,12}$/.test(state.vaultStudentId)) {
+        state.vaultError = '먼저 학번을 입력해 주세요.';
+        renderPointsStage();
+        return;
+      }
+      if (getLockRemaining(state.vaultStudentId) > 0) return;
+      if (state.vaultPinBuffer.length >= 4) return;
+
+      state.vaultError = '';
+      state.vaultPinBuffer += digit;
+      renderPointsStage();
+
+      if (state.vaultPinBuffer.length === 4) {
+        const pin = state.vaultPinBuffer;
+        setTimeout(() => verifyVaultPin(pin), 120);
+      }
+    };
+
+    window.pressVaultBackspace = function () {
+      if (!state.vaultPinBuffer.length) return;
+      state.vaultPinBuffer = state.vaultPinBuffer.slice(0, -1);
+      renderPointsStage();
+    };
+
+    function triggerVaultShake(message) {
+      state.vaultPinBuffer = '';
+      state.vaultError = message;
+      renderPointsStage();
+      const dots = document.getElementById('vault-pin-dots');
+      if (dots) {
+        dots.classList.remove('animate-shake');
+        void dots.offsetWidth;
+        dots.classList.add('animate-shake');
+      }
+    }
+
+    async function verifyVaultPin(pin) {
+      if (!db) {
+        triggerVaultShake('데이터베이스 연결을 확인해 주세요.');
+        return;
+      }
+      const id = state.vaultStudentId;
+
+      try {
+        const studentRef = doc(db, 'smoke_vote_students', id);
+        const snap = await getDoc(studentRef);
+
+        if (!snap.exists() || !snap.data().pinHash) {
+          triggerVaultShake('미등록 학번입니다. 투표하기에서 첫 투표를 진행해 주세요.');
+          return;
+        }
+
+        const enteredHash = hashPin(id, pin);
+        if (enteredHash !== snap.data().pinHash) {
+          const rec = recordPinFailure(id);
+          if (rec.lockedUntil > Date.now()) {
+            triggerVaultShake('5회 오류로 30초간 잠겼습니다.');
+          } else {
+            triggerVaultShake(`PIN이 올바르지 않습니다 (${rec.count}/5)`);
+          }
+          return;
+        }
+
+        clearPinFailure(id);
+        state.vaultPinBuffer = '';
+        state.vaultError = '';
+        state.vaultUnlocked = true;
+        state.vaultUserData = snap.data();
+        renderPointsStage();
+
+        if (vaultUserUnsub) vaultUserUnsub();
+        vaultUserUnsub = onSnapshot(studentRef, (liveSnap) => {
+          if (state.vaultUnlocked && liveSnap.exists()) {
+            state.vaultUserData = liveSnap.data();
+            renderPointsStage();
+          }
+        });
+      } catch (err) {
+        console.error('[Smoke Vote] Vault unlock error:', err);
+        triggerVaultShake('확인 중 오류가 발생했습니다.');
+      }
+    }
+
+    // ==================== RENDER: UNLOCKED VAULT ====================
+    function getEcoTierInfo(points) {
+      if (points >= 1000) return { name: '마스터', nextLabel: '최고 등급 달성', pct: 100 };
+      if (points >= 500) {
+        return {
+          name: '그린',
+          nextLabel: `마스터까지 ${(1000 - points).toLocaleString()}P`,
+          pct: Math.min(100, Math.round(((points - 500) / 500) * 100)),
+        };
+      }
+      return {
+        name: '새싹',
+        nextLabel: `그린까지 ${(500 - points).toLocaleString()}P`,
+        pct: Math.min(100, Math.round((points / 500) * 100)),
+      };
+    }
+
+    function renderUnlockedVault(container) {
+      const id = state.vaultStudentId;
+      const data = state.vaultUserData || { points: 0, votes: 0, coupons: [], history: [] };
+      const points = Number(data.points || 0);
+      const votes = Number(data.votes || 0);
+      const coupons = Array.isArray(data.coupons) ? [...data.coupons].reverse() : [];
+      const history = Array.isArray(data.history)
+        ? [...data.history].sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0))
+        : [];
+      const tier = getEcoTierInfo(points);
+
+      const rewardsHtml = REWARDS.map((r) => {
+        const eligible = points >= r.cost;
+        return `
+          <div class="flex items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0">
+            <div>
+              <p class="text-[14px] font-bold text-ink">${escapeHtml(r.title)}</p>
+              <p class="text-[12px] font-semibold text-muted mt-0.5">${r.cost.toLocaleString()}P</p>
+            </div>
+            ${
+              eligible
+                ? `<button type="button" onclick="redeemReward('${r.id}')" class="px-4 py-2 rounded-xl bg-accent hover:bg-accent-hover text-white text-[13px] font-bold transition shrink-0">교환</button>`
+                : `<span class="px-3 py-1.5 rounded-xl bg-surface text-muted text-[12px] font-semibold shrink-0">${(r.cost - points).toLocaleString()}P 부족</span>`
+            }
+          </div>
+        `;
+      }).join('');
+
+      const couponsHtml = coupons.length
+        ? coupons
+            .map((c, idx) => `
+              <button
+                type="button"
+                onclick="openCouponByIndex(${idx})"
+                class="w-full flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-surface hover:bg-[#EAECEF] transition text-left"
+              >
+                <div class="min-w-0">
+                  <p class="text-[14px] font-bold text-ink truncate">${escapeHtml(c.title)}</p>
+                  <p class="text-[11px] font-medium text-muted mt-0.5">${escapeHtml(c.code)} · ${escapeHtml(c.date || '')}</p>
+                </div>
+                <span class="text-[12px] font-bold text-accent shrink-0">바코드</span>
+              </button>
+            `)
+            .join('')
+        : '<p class="text-[13px] text-muted text-center py-2">보유 중인 쿠폰이 없습니다.</p>';
+
+      const historyHtml = history.length
+        ? history
+            .slice(0, 15)
+            .map((item) => {
+              const thumbHtml = item.thumb
+                ? `<img src="${escapeHtml(item.thumb)}" alt="인증 썸네일" class="w-10 h-10 rounded-xl object-cover bg-surface shrink-0" />`
+                : `<div class="w-10 h-10 rounded-xl bg-surface flex items-center justify-center text-muted shrink-0">
+                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                       <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                     </svg>
+                   </div>`;
+              return `
+                <li class="flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-3 min-w-0">
+                    ${thumbHtml}
+                    <div class="min-w-0">
+                      <p class="text-[14px] font-semibold text-ink truncate">${escapeHtml(item.choiceLabel || '')}</p>
+                      <p class="text-[12px] text-muted truncate">${escapeHtml(item.booth || '')} · ${formatShortDate(item.createdAtMs)}</p>
+                    </div>
+                  </div>
+                  <span class="text-[13px] font-bold text-accent shrink-0">+${Number(item.points || 100)}P</span>
+                </li>
+              `;
+            })
+            .join('')
+        : '<li class="text-[13px] text-muted text-center py-2">인증 내역이 없습니다.</li>';
+
+      container.innerHTML = `
+        <div class="bg-white rounded-3xl p-5 shadow-card animate-fade-up">
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded-full bg-accent-soft text-accent text-[12px] font-bold">${tier.name}</span>
+              <span class="text-[12px] font-medium text-muted">${escapeHtml(id)} · ${votes}회</span>
+            </div>
+            <button
+              type="button"
+              onclick="lockVaultNow()"
+              class="px-2.5 py-1 rounded-full bg-surface hover:bg-[#E5E8EB] text-[12px] font-semibold text-muted hover:text-ink transition"
+            >
+              잠금
+            </button>
+          </div>
+
+          <p class="text-[36px] font-bold tracking-tight text-ink mb-4">
+            ${points.toLocaleString()}<span class="text-[20px] font-bold text-accent ml-1">P</span>
+          </p>
+
+          <div>
+            <div class="flex justify-between text-[12px] font-medium text-muted mb-1.5">
+              <span>${tier.nextLabel}</span>
+              <span class="font-bold text-ink">${tier.pct}%</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-surface overflow-hidden">
+              <div class="h-full rounded-full bg-accent transition-all duration-500" style="width: ${tier.pct}%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-5 shadow-card">
+          <h3 class="text-[15px] font-bold text-ink mb-3">보상 교환</h3>
+          <div class="divide-y divide-surface">${rewardsHtml}</div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-5 shadow-card">
+          <h3 class="text-[15px] font-bold text-ink mb-3">보유 쿠폰</h3>
+          <div class="space-y-2">${couponsHtml}</div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-5 shadow-card">
+          <h3 class="text-[15px] font-bold text-ink mb-3.5">최근 인증 내역</h3>
+          <ul class="space-y-3">${historyHtml}</ul>
+        </div>
+      `;
+    }
+
+    // ==================== REWARD REDEMPTION ====================
+    window.redeemReward = async function (rewardId) {
+      if (isRedeeming || !db || !state.vaultUnlocked || !state.vaultStudentId) return;
+      const reward = REWARDS.find((r) => r.id === rewardId);
+      if (!reward) return;
+
+      const currentPoints = Number(state.vaultUserData?.points || 0);
+      if (currentPoints < reward.cost) {
+        showToast('포인트가 부족합니다.', 'error');
+        return;
+      }
+
+      isRedeeming = true;
+      try {
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const dateStr = `${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())}`;
+        const coupon = {
+          code: `SV-${Math.floor(1000 + Math.random() * 9000)}-${Math.floor(1000 + Math.random() * 9000)}`,
+          title: reward.title,
+          date: dateStr,
+          createdAtMs: Date.now(),
+        };
+
+        await updateDoc(doc(db, 'smoke_vote_students', state.vaultStudentId), {
+          points: increment(-reward.cost),
+          coupons: arrayUnion(coupon),
+          updatedAt: serverTimestamp(),
+        });
+
+        openCouponModal(coupon);
+      } catch (err) {
+        console.error('[Smoke Vote] Redeem error:', err);
+        showToast('교환 처리 중 오류가 발생했습니다.', 'error');
+      } finally {
+        isRedeeming = false;
+      }
+    };
+
+    window.openCouponByIndex = function (reverseIdx) {
+      const list = Array.isArray(state.vaultUserData?.coupons) ? [...state.vaultUserData.coupons].reverse() : [];
+      if (list[reverseIdx]) openCouponModal(list[reverseIdx]);
+    };
+
+    function openCouponModal(coupon) {
+      document.getElementById('coupon-title').textContent = coupon.title;
+      document.getElementById('coupon-code').textContent = coupon.code;
+      document.getElementById('coupon-date').textContent = `발급일: ${coupon.date || ''}`;
+      document.getElementById('coupon-modal').classList.remove('hidden');
+    }
+
+    window.closeCouponModal = function () {
+      document.getElementById('coupon-modal').classList.add('hidden');
+    };
+
+    // ==================== SETTINGS MODAL ====================
+    window.openSettingsModal = function () {
+      document.getElementById('cfg-question').value = state.poll.question || '';
+      document.getElementById('cfg-opt-a').value = state.poll.optionA || '';
+      document.getElementById('cfg-opt-b').value = state.poll.optionB || '';
+      document.getElementById('qr-booth-select').value = state.booth;
+      updateBoothQrUrl();
+      window.toggleResetConfirm(false);
+      document.getElementById('settings-modal').classList.remove('hidden');
+    };
+
+    window.closeSettingsModal = function () {
+      document.getElementById('settings-modal').classList.add('hidden');
+    };
+
+    window.savePollConfig = async function () {
+      if (!db) return;
+      const question = document.getElementById('cfg-question').value.trim();
+      const optionA = document.getElementById('cfg-opt-a').value.trim();
+      const optionB = document.getElementById('cfg-opt-b').value.trim();
+      if (!question || !optionA || !optionB) {
+        showToast('질문과 선택지를 모두 입력해 주세요.', 'error');
+        return;
+      }
+      try {
+        await setDoc(
+          doc(db, 'smoke_vote_polls', 'current'),
+          { question, optionA, optionB, updatedAt: serverTimestamp() },
+          { merge: true }
+        );
+        showToast('새 투표 주제가 반영되었습니다.');
+        window.closeSettingsModal();
+      } catch (err) {
+        console.error('[Smoke Vote] Save poll error:', err);
+        showToast('주제 저장에 실패했습니다.', 'error');
+      }
+    };
+
+    window.updateBoothQrUrl = function () {
+      const selected = document.getElementById('qr-booth-select').value;
+      const baseUrl =
+        window.location.origin !== 'null'
+          ? `${window.location.origin}${window.location.pathname}`
+          : window.location.href.split('?')[0];
+      document.getElementById('qr-url-output').value = `${baseUrl}?booth=${encodeURIComponent(selected)}`;
+    };
+
+    window.copyBoothQrUrl = function () {
+      const input = document.getElementById('qr-url-output');
+      input.select();
+      input.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast('QR 링크가 복사되었습니다.');
+      } catch {
+        showToast('링크를 길게 눌러 복사해 주세요.', 'error');
+      }
+    };
+
+    window.toggleResetConfirm = function (show) {
+      document.getElementById('reset-row-1').classList.toggle('hidden', show);
+      document.getElementById('reset-row-2').classList.toggle('hidden', !show);
+    };
+
+    window.resetDemoData = async function () {
+      if (!db) return;
+      const btn = document.getElementById('reset-confirm-btn');
+      btn.disabled = true;
+      btn.textContent = '초기화 중...';
+      try {
+        await ensureSeedData(true);
+        failTracker.clear();
+        lockPointsVault(state.activeTab === 'points');
+        window.toggleResetConfirm(false);
+        window.closeSettingsModal();
+        showToast('사전 데이터(245명 · 46:54)로 초기화되었습니다.');
+      } catch (err) {
+        console.error('[Smoke Vote] Reset error:', err);
+        showToast('초기화 중 오류가 발생했습니다.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '확인';
+      }
+    };
+
+    // ==================== KEYBOARD SUPPORT FOR VAULT PIN PAD ====================
+    document.addEventListener('keydown', (e) => {
+      if (state.activeTab !== 'points' || state.vaultUnlocked) return;
+      const activeTag = document.activeElement?.tagName;
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
+
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        window.pressVaultKey(e.key);
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        window.pressVaultBackspace();
+      }
+    });
+
+    // ==================== UTILITIES ====================
+    function maskStudentId(id) {
+      if (id.length <= 4) return id.slice(0, 2) + '**';
+      return id.slice(0, 4) + '****';
+    }
+
+    function formatRelativeTime(ms) {
+      if (!ms) return '방금 전';
+      const diff = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+      if (diff < 60) return '방금 전';
+      if (diff < 3600) return `${Math.floor(diff / 60)}분 전`;
+      if (diff < 86400) return `${Math.floor(diff / 3600)}시간 전`;
+      return `${Math.floor(diff / 86400)}일 전`;
+    }
+
+    function formatShortDate(ms) {
+      if (!ms) return '';
+      const d = new Date(ms);
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getMonth() + 1}.${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl text-[13px] font-semibold text-white shadow-lg animate-fade-up text-center ${
+        type === 'error' ? 'bg-red-500' : 'bg-ink'
+      }`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 250);
+      }, 2200);
+    }
+
+    // Boot
+    initApp();
+  </script>
+</body>
+</html>
